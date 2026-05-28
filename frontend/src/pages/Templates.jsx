@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
 
 const TYPE_LABELS = {
   undangan: "Surat Undangan",
@@ -151,6 +151,7 @@ export default function Templates() {
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif">{preview?.name}</DialogTitle>
+            <DialogDescription>Preview konten template</DialogDescription>
           </DialogHeader>
           <div
             className="prose prose-slate max-w-none p-6 border border-slate-200 rounded bg-white"

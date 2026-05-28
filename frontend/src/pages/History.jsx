@@ -5,7 +5,7 @@ import { Badge } from "../components/ui/badge";
 import { Search, Trash2, Copy, FileText, Edit3, X } from "lucide-react";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
 import RichEditor from "../components/RichEditor";
 import ExportToolbar from "../components/ExportToolbar";
 import {
@@ -213,6 +213,7 @@ export default function History() {
             <DialogTitle className="font-serif flex items-center justify-between gap-2">
               <span>{editingDoc?.title}</span>
             </DialogTitle>
+            <DialogDescription>Edit konten dokumen di rich text editor lalu simpan perubahan.</DialogDescription>
           </DialogHeader>
           <div className="flex items-center justify-end gap-2 mb-3">
             <ExportToolbar

@@ -13,7 +13,7 @@ import EditorToolbar from "./EditorToolbar";
 export default function RichEditor({ content, onChange, editable = true, editorRef }) {
   const editor = useEditor({
     extensions: [
-      StarterKit,
+      StarterKit.configure({ link: false, underline: false }),
       Underline,
       TextStyle,
       Color,

@@ -17,7 +17,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Textarea } from "../components/ui/textarea";
 import { Badge } from "../components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "../components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import RichEditor from "../components/RichEditor";
@@ -485,6 +485,7 @@ export default function Workspace() {
         <DialogContent data-testid="batch-dialog">
           <DialogHeader>
             <DialogTitle className="font-serif">Batch Generate Documents</DialogTitle>
+            <DialogDescription>Membuat 3 dokumen sekaligus dengan tanggal yang dikalkulasi otomatis.</DialogDescription>
           </DialogHeader>
           <p className="text-sm text-slate-600">
             Membuat 3 dokumen sekaligus (Surat Undangan, Berita Acara, Daftar Hadir) dengan tanggal yang sudah dikalkulasi otomatis dan menyimpannya ke riwayat.
@@ -521,6 +522,7 @@ export default function Workspace() {
         <DialogContent className="max-w-2xl" data-testid="template-dialog">
           <DialogHeader>
             <DialogTitle className="font-serif">Template Library — {labelFor(activeTab)}</DialogTitle>
+            <DialogDescription>Simpan dokumen ini sebagai template, atau muat template yang sudah tersimpan.</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="border border-slate-200 rounded-md p-3 bg-slate-50/50">
