@@ -1,0 +1,106 @@
+{
+  "theme_and_archetype": {
+    "domain": "Academic Institutions & Professional Document Generation",
+    "theme": "Light",
+    "archetype": "4 (Swiss & High-Contrast) merged with Academic Professional",
+    "description": "Clean, highly structured master-detail (split-pane) SaaS interface. Evokes trust, precision, and academic authority. Deep blue grounds the interface, while gold acts as a precise highlight. The document itself is the hero element."
+  },
+  "typography": {
+    "rules": {
+      "headings": {
+        "font_family": "Merriweather, serif",
+        "usage": "App main headers, Document titles, empty state headings. (Satisfies E1 rule against generic sans for headings + user choice)",
+        "weights": ["400", "700", "900"],
+        "tracking": "tracking-tight"
+      },
+      "body_and_ui": {
+        "font_family": "Inter, sans-serif",
+        "usage": "Data tables, form labels, toolbars, buttons, document body text. (Satisfies user request)",
+        "weights": ["400", "500", "600"],
+        "tracking": "tracking-normal"
+      }
+    }
+  },
+  "colors": {
+    "strategy": "Customizable via CSS Variables (as requested by user), initialized with Academic Professional defaults.",
+    "palette": {
+      "primary": {
+        "default": "#1e40af",
+        "css_var": "--color-primary",
+        "usage": "Primary buttons, active tab borders, active states"
+      },
+      "accent": {
+        "default": "#f59e0b",
+        "css_var": "--color-accent",
+        "usage": "AI generation buttons, focus rings, premium features"
+      },
+      "background": {
+        "app": "#f8fafc",
+        "surface": "#ffffff",
+        "sidebar": "#ffffff"
+      },
+      "text": {
+        "primary": "#0f172a",
+        "secondary": "#475569",
+        "muted": "#94a3b8"
+      },
+      "borders": "#e2e8f0"
+    }
+  },
+  "spacing_and_layout": {
+    "strategy": "Master-Detail (Split Pane) layout. Left side is dense Control Room, right side is airy Document Canvas.",
+    "structure": {
+      "app_container": "h-screen w-full flex overflow-hidden bg-[var(--app-bg,#f8fafc)]",
+      "sidebar_left": "w-full md:w-[400px] lg:w-[450px] h-full flex flex-col border-r border-slate-200 bg-white shadow-sm z-10",
+      "workspace_right": "flex-1 h-full overflow-y-auto bg-slate-50/50 p-6 md:p-12 relative",
+      "document_canvas": "w-full max-w-[210mm] mx-auto min-h-[297mm] bg-white shadow-xl ring-1 ring-slate-900/5 p-12 md:p-20 relative",
+      "form_spacing": "gap-6 for sections, gap-4 for dense inputs (Control Room grid)"
+    },
+    "components": {
+      "cards": "Flat, sharp borders or very subtle rounded-md (max 6px). Avoid heavily rounded, bubbly shapes. Use 1px borders.",
+      "inputs": "Shadcn default with customized focus rings: focus-visible:ring-1 focus-visible:ring-[var(--color-primary)]"
+    }
+  },
+  "features_and_components": {
+    "header": "Minimal top bar or incorporated into sidebar top. Must include customizable Logo upload widget.",
+    "document_tabs": "Located above the form or document canvas. Use clean, underline-style tabs (not boxed pills) for a sophisticated look.",
+    "ai_generator_button": "Prominent, styled with the Gold Accent (#f59e0b) + a subtle glow or sparkle icon (Lucide: Sparkles).",
+    "rich_text_editor": "TipTap embedded directly inside the 'Document Canvas' area to simulate WYSIWYG printing. Floating toolbar on text selection.",
+    "export_actions": "Grouped at the top right of the workspace. Primary color button for primary export (PDF).",
+    "footer": "Subtle text placed at the bottom of the sidebar or workspace: 'Dokutrace Maker | copyright: bangjamz, 2026' in text-xs text-slate-400."
+  },
+  "icons": {
+    "library": "lucide-react",
+    "stroke_width": 1.5,
+    "style": "Clean, academic, minimal"
+  },
+  "media": {
+    "auth_background": {
+      "url": "https://static.prod-images.emergentagent.com/jobs/04852469-8460-49fa-b0bc-7237109297e5/images/77e26f70b9da4b6fc227417f21eb3d67a4593704d545d5185e04cc2295a846e7.png",
+      "description": "Abstract academic background, deep blue and gold accents, sophisticated geometric shapes.",
+      "usage": "Login page background or prominent loading screen"
+    },
+    "empty_state_1": {
+      "url": "https://images.pexels.com/photos/32449388/pexels-photo-32449388.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Modern university library interior",
+      "usage": "App welcome screen before any document is generated"
+    },
+    "empty_state_2": {
+      "url": "https://images.pexels.com/photos/6614786/pexels-photo-6614786.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Stack of professional documents",
+      "usage": "Document history empty state"
+    }
+  },
+  "motion": {
+    "interactions": "Hover states must increase contrast. Buttons translateY(-1px) with slight shadow increase.",
+    "transitions": "Fast, precise (150ms ease-out) for tooltips, tabs, and form validations."
+  },
+  "special_instructions_for_main_agent": [
+    "COLOR CUSTOMIZATION: Implement primary and secondary colors using CSS variables in `:root` so the Settings page can update them dynamically.",
+    "DATE LOGIC: Implement the business logic strictly (Skip weekends: H-3 for Berita Acara, H-7 from Berita Acara for Undangan).",
+    "AI INTEGRATION: Structure Gemini 3.5 Flash API calls for the stakeholder generator. Mock initially if keys aren't present.",
+    "TESTING: Every interactive element MUST have a `data-testid` attribute (e.g., `data-testid='generate-invitation-btn'`).",
+    "EDITOR: Ensure TipTap editor has proper prose/typography plugin setup so it renders the document accurately with Merriweather headers and Inter body.",
+    "LOGO/LETTERHEAD: Allow image uploads. Convert to base64 or object URLs for immediate preview in the TipTap header."
+  ]
+}
