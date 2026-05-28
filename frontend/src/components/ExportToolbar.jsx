@@ -1,5 +1,5 @@
-import { FileText, FileDown, FileCode } from "lucide-react";
-import { exportToPdf, exportToWord, exportToMarkdown } from "../lib/exporters";
+import { FileText, FileDown, ClipboardCopy } from "lucide-react";
+import { exportToPdf, exportToWord, copyMarkdownToClipboard } from "../lib/exporters";
 import { useSettings } from "../lib/SettingsContext";
 import { toast } from "sonner";
 
@@ -24,12 +24,12 @@ export default function ExportToolbar({ html, filename, includeLetterhead }) {
       toast.error("Gagal export Word");
     }
   };
-  const handleMd = () => {
+  const handleCopyMd = async () => {
     try {
-      exportToMarkdown(html, filename);
-      toast.success("Markdown berhasil dibuat");
+      await copyMarkdownToClipboard(html);
+      toast.success("Markdown disalin ke clipboard");
     } catch {
-      toast.error("Gagal export Markdown");
+      toast.error("Gagal menyalin");
     }
   };
 
@@ -52,12 +52,12 @@ export default function ExportToolbar({ html, filename, includeLetterhead }) {
         Export Word
       </button>
       <button
-        onClick={handleMd}
-        data-testid="export-md-btn"
+        onClick={handleCopyMd}
+        data-testid="copy-md-btn"
         className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-sm font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors"
       >
-        <FileCode size={15} strokeWidth={1.7} />
-        Markdown
+        <ClipboardCopy size={15} strokeWidth={1.7} />
+        Copy as Markdown
       </button>
     </div>
   );

@@ -11,8 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/ui/select";
-import { Plus, Trash2, Upload, Image as ImageIcon, Save, RotateCcw } from "lucide-react";
+import { Plus, Trash2, Upload, Save, RotateCcw, Building2, Briefcase, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
+import TagInput from "../components/TagInput";
 
 const PRESET_COLORS = [
   { name: "Academic Blue", primary: "#1e40af", secondary: "#475569", accent: "#f59e0b" },
@@ -22,13 +23,33 @@ const PRESET_COLORS = [
   { name: "Slate Pro", primary: "#0f172a", secondary: "#64748b", accent: "#0ea5e9" },
 ];
 
+const UNIT_TYPES = [
+  { value: "lembaga", label: "Lembaga (LPPM, LP3M, dll)" },
+  { value: "biro", label: "Biro (BAU, BAAK, dll)" },
+  { value: "upt", label: "UPT (Perpustakaan, Lab, dll)" },
+  { value: "unit", label: "Unit Kerja Lain" },
+];
+
+const genId = () =>
+  (typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `id-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+
 export default function SettingsPage() {
   const { settings, save } = useSettings();
   const [local, setLocal] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [expandedFac, setExpandedFac] = useState({});
 
   useEffect(() => {
-    if (settings) setLocal(JSON.parse(JSON.stringify(settings)));
+    if (settings) {
+      const cloned = JSON.parse(JSON.stringify(settings));
+      // Ensure arrays exist
+      cloned.faculties = cloned.faculties || [];
+      cloned.org_units = cloned.org_units || [];
+      cloned.custom_tags = cloned.custom_tags || [];
+      setLocal(cloned);
+    }
   }, [settings]);
 
   if (!local) {
@@ -45,7 +66,7 @@ export default function SettingsPage() {
       const keys = path.split(".");
       let cur = next;
       for (let i = 0; i < keys.length - 1; i++) {
-        cur[keys[i]] = { ...cur[keys[i]] };
+        cur[keys[i]] = Array.isArray(cur[keys[i]]) ? [...cur[keys[i]]] : { ...cur[keys[i]] };
         cur = cur[keys[i]];
       }
       cur[keys[keys.length - 1]] = value;
@@ -53,20 +74,88 @@ export default function SettingsPage() {
     });
   };
 
+  // ---- Signers ----
   const handleAddSigner = () => {
     setLocal((prev) => ({
       ...prev,
       signers: [...prev.signers, { name: "", title: "", nip: "" }],
     }));
   };
-
   const handleRemoveSigner = (i) => {
+    setLocal((prev) => ({ ...prev, signers: prev.signers.filter((_, idx) => idx !== i) }));
+  };
+
+  // ---- Faculties ----
+  const addFaculty = () => {
     setLocal((prev) => ({
       ...prev,
-      signers: prev.signers.filter((_, idx) => idx !== i),
+      faculties: [...prev.faculties, { id: genId(), name: "", study_programs: [] }],
+    }));
+  };
+  const removeFaculty = (id) => {
+    setLocal((prev) => ({ ...prev, faculties: prev.faculties.filter((f) => f.id !== id) }));
+  };
+  const updateFaculty = (id, name) => {
+    setLocal((prev) => ({
+      ...prev,
+      faculties: prev.faculties.map((f) => (f.id === id ? { ...f, name } : f)),
+    }));
+  };
+  const addProdi = (facId) => {
+    setLocal((prev) => ({
+      ...prev,
+      faculties: prev.faculties.map((f) =>
+        f.id === facId
+          ? { ...f, study_programs: [...f.study_programs, { id: genId(), name: "" }] }
+          : f
+      ),
+    }));
+    setExpandedFac((e) => ({ ...e, [facId]: true }));
+  };
+  const updateProdi = (facId, prodiId, name) => {
+    setLocal((prev) => ({
+      ...prev,
+      faculties: prev.faculties.map((f) =>
+        f.id === facId
+          ? {
+              ...f,
+              study_programs: f.study_programs.map((p) =>
+                p.id === prodiId ? { ...p, name } : p
+              ),
+            }
+          : f
+      ),
+    }));
+  };
+  const removeProdi = (facId, prodiId) => {
+    setLocal((prev) => ({
+      ...prev,
+      faculties: prev.faculties.map((f) =>
+        f.id === facId
+          ? { ...f, study_programs: f.study_programs.filter((p) => p.id !== prodiId) }
+          : f
+      ),
     }));
   };
 
+  // ---- Org Units ----
+  const addOrgUnit = () => {
+    setLocal((prev) => ({
+      ...prev,
+      org_units: [...prev.org_units, { id: genId(), name: "", type: "unit" }],
+    }));
+  };
+  const updateOrgUnit = (id, field, val) => {
+    setLocal((prev) => ({
+      ...prev,
+      org_units: prev.org_units.map((u) => (u.id === id ? { ...u, [field]: val } : u)),
+    }));
+  };
+  const removeOrgUnit = (id) => {
+    setLocal((prev) => ({ ...prev, org_units: prev.org_units.filter((u) => u.id !== id) }));
+  };
+
+  // ---- Image upload ----
   const handleUploadImage = async (file, type) => {
     const reader = new FileReader();
     reader.onload = async () => {
@@ -97,11 +186,7 @@ export default function SettingsPage() {
   const applyPreset = (preset) => {
     setLocal((prev) => ({
       ...prev,
-      theme: {
-        primary: preset.primary,
-        secondary: preset.secondary,
-        accent: preset.accent,
-      },
+      theme: { primary: preset.primary, secondary: preset.secondary, accent: preset.accent },
     }));
   };
 
@@ -114,7 +199,7 @@ export default function SettingsPage() {
               Pengaturan Institusi
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Konfigurasi institusi, penandatangan, branding, dan tema aplikasi
+              Konfigurasi institusi, fakultas, unit kerja, penandatangan, branding, dan tema
             </p>
           </div>
           <button
@@ -129,7 +214,7 @@ export default function SettingsPage() {
         </div>
 
         {/* Institution */}
-        <Section title="Data Institusi">
+        <Section title="Data Institusi" icon={<Building2 size={16} />}>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Field label="Nama Kampus / Perguruan Tinggi">
               <Input
@@ -138,7 +223,7 @@ export default function SettingsPage() {
                 onChange={(e) => update("campus_name", e.target.value)}
               />
             </Field>
-            <Field label="Tingkat Tata Kelola">
+            <Field label="Tingkat Tata Kelola Default">
               <Select
                 value={local.governance_level}
                 onValueChange={(v) => update("governance_level", v)}
@@ -152,20 +237,6 @@ export default function SettingsPage() {
                   <SelectItem value="Program Studi">Program Studi</SelectItem>
                 </SelectContent>
               </Select>
-            </Field>
-            <Field label="Nama Fakultas">
-              <Input
-                data-testid="faculty-name-input"
-                value={local.faculty_name || ""}
-                onChange={(e) => update("faculty_name", e.target.value)}
-              />
-            </Field>
-            <Field label="Program Studi">
-              <Input
-                data-testid="study-program-input"
-                value={local.study_program || ""}
-                onChange={(e) => update("study_program", e.target.value)}
-              />
             </Field>
             <Field label="Alamat" className="md:col-span-2">
               <Textarea
@@ -196,6 +267,154 @@ export default function SettingsPage() {
               />
             </Field>
           </div>
+        </Section>
+
+        {/* Faculties & Study Programs */}
+        <Section
+          title="Fakultas & Program Studi"
+          icon={<Briefcase size={16} />}
+          action={
+            <button
+              onClick={addFaculty}
+              data-testid="add-faculty-btn"
+              className="text-xs inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50"
+            >
+              <Plus size={13} /> Tambah Fakultas
+            </button>
+          }
+        >
+          {local.faculties.length === 0 ? (
+            <p className="text-sm text-slate-400 italic">Belum ada fakultas. Klik "Tambah Fakultas" untuk memulai.</p>
+          ) : (
+            <div className="space-y-3">
+              {local.faculties.map((f, fi) => (
+                <div key={f.id} className="border border-slate-200 rounded-md bg-slate-50/40" data-testid={`faculty-${fi}`}>
+                  <div className="flex items-center gap-2 p-3">
+                    <button
+                      type="button"
+                      onClick={() => setExpandedFac((e) => ({ ...e, [f.id]: !e[f.id] }))}
+                      className="text-slate-500 hover:text-slate-700"
+                      data-testid={`faculty-toggle-${fi}`}
+                    >
+                      {expandedFac[f.id] ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                    </button>
+                    <Input
+                      placeholder="Nama Fakultas (mis: Fakultas Teknik)"
+                      value={f.name}
+                      onChange={(e) => updateFaculty(f.id, e.target.value)}
+                      className="flex-1 bg-white"
+                      data-testid={`faculty-name-${fi}`}
+                    />
+                    <Badge2 count={f.study_programs.length} label="prodi" />
+                    <button
+                      onClick={() => removeFaculty(f.id)}
+                      data-testid={`remove-faculty-${fi}`}
+                      className="p-1.5 rounded hover:bg-red-100 text-slate-600 hover:text-red-700"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  {expandedFac[f.id] && (
+                    <div className="border-t border-slate-200 p-3 space-y-2 bg-white">
+                      {f.study_programs.map((p, pi) => (
+                        <div key={p.id} className="flex items-center gap-2" data-testid={`prodi-${fi}-${pi}`}>
+                          <div className="w-4 text-center text-slate-400 text-xs">↳</div>
+                          <Input
+                            placeholder="Nama Program Studi"
+                            value={p.name}
+                            onChange={(e) => updateProdi(f.id, p.id, e.target.value)}
+                            className="flex-1"
+                            data-testid={`prodi-name-${fi}-${pi}`}
+                          />
+                          <button
+                            onClick={() => removeProdi(f.id, p.id)}
+                            data-testid={`remove-prodi-${fi}-${pi}`}
+                            className="p-1.5 rounded hover:bg-red-100 text-slate-500 hover:text-red-700"
+                          >
+                            <Trash2 size={12} />
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        onClick={() => addProdi(f.id)}
+                        data-testid={`add-prodi-${fi}`}
+                        className="text-xs inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[var(--color-primary)] hover:bg-slate-100"
+                      >
+                        <Plus size={12} /> Tambah Prodi
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+
+        {/* Org Units */}
+        <Section
+          title="Unit Kerja / Lembaga (Non-Fakultas)"
+          icon={<Building2 size={16} />}
+          action={
+            <button
+              onClick={addOrgUnit}
+              data-testid="add-org-unit-btn"
+              className="text-xs inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 hover:bg-slate-50"
+            >
+              <Plus size={13} /> Tambah Unit
+            </button>
+          }
+        >
+          {local.org_units.length === 0 ? (
+            <p className="text-sm text-slate-400 italic">
+              Belum ada unit kerja. Tambahkan LPPM, Perpustakaan, BAU, dll.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {local.org_units.map((u, ui) => (
+                <div key={u.id} className="grid grid-cols-12 gap-2 items-center" data-testid={`org-unit-${ui}`}>
+                  <Input
+                    placeholder="Nama unit (mis: LPPM, Perpustakaan)"
+                    value={u.name}
+                    onChange={(e) => updateOrgUnit(u.id, "name", e.target.value)}
+                    className="col-span-7"
+                    data-testid={`org-unit-name-${ui}`}
+                  />
+                  <Select value={u.type} onValueChange={(v) => updateOrgUnit(u.id, "type", v)}>
+                    <SelectTrigger className="col-span-4" data-testid={`org-unit-type-${ui}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {UNIT_TYPES.map((t) => (
+                        <SelectItem key={t.value} value={t.value}>
+                          {t.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <button
+                    onClick={() => removeOrgUnit(u.id)}
+                    data-testid={`remove-org-unit-${ui}`}
+                    className="col-span-1 p-1.5 rounded hover:bg-red-100 text-slate-600 hover:text-red-700 justify-self-center"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </Section>
+
+        {/* Custom Tags */}
+        <Section title="Tag Kategori Kegiatan">
+          <p className="text-xs text-slate-500 mb-3">
+            Tag yang sering Anda pakai (mis: AMI, Monev, RTM, RAPIM). Akan muncul sebagai saran cepat di Workspace.
+          </p>
+          <TagInput
+            value={local.custom_tags}
+            onChange={(v) => update("custom_tags", v)}
+            placeholder="Ketik nama kategori, tekan Enter..."
+            testId="custom-tags"
+          />
         </Section>
 
         {/* Signers */}
@@ -348,11 +567,14 @@ export default function SettingsPage() {
   );
 }
 
-function Section({ title, action, children }) {
+function Section({ title, icon, action, children }) {
   return (
     <div className="mb-8 border border-slate-200 rounded-md bg-white p-5">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="font-serif font-bold text-lg text-slate-900 tracking-tight">{title}</h2>
+        <h2 className="font-serif font-bold text-lg text-slate-900 tracking-tight flex items-center gap-2">
+          {icon && <span className="text-[var(--color-primary)]">{icon}</span>}
+          {title}
+        </h2>
         {action}
       </div>
       {children}
@@ -389,6 +611,14 @@ function ColorField({ label, value, onChange, testId }) {
         />
       </div>
     </div>
+  );
+}
+
+function Badge2({ count, label }) {
+  return (
+    <span className="text-[10px] px-2 py-1 rounded-full bg-slate-100 text-slate-600 whitespace-nowrap">
+      {count} {label}
+    </span>
   );
 }
 

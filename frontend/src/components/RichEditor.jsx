@@ -19,7 +19,7 @@ export default function RichEditor({ content, onChange, editable = true, editorR
       Color,
       Link.configure({ openOnClick: false }),
       Image,
-      Table.configure({ resizable: true }),
+      Table.configure({ resizable: true, handleWidth: 5, cellMinWidth: 40, allowTableNodeSelection: true }),
       TableRow,
       TableHeader,
       TableCell,

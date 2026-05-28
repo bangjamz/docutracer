@@ -38,6 +38,25 @@ class Signer(BaseModel):
     name: str = "Dr. Indra Surya Permana, MM., M.Kom."
     title: str = "Ketua Program Studi"
     nip: str = ""
+    signature_base64: Optional[str] = None  # Optional digital signature image
+
+
+class StudyProgram(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+
+
+class Faculty(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    study_programs: List[StudyProgram] = Field(default_factory=list)
+
+
+class OrgUnit(BaseModel):
+    """Non-faculty unit such as LPPM, Perpustakaan, Biro Akademik, etc."""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    type: str = "unit"  # e.g., "lembaga", "biro", "unit", "upt"
 
 
 class ThemeColors(BaseModel):
@@ -51,8 +70,13 @@ class Settings(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     campus_name: str = "Universitas Contoh"
     governance_level: Literal["Rektorat", "Fakultas", "Program Studi"] = "Program Studi"
+    # Legacy single-string fields (kept for backwards compat / quick reference)
     faculty_name: str = "Fakultas Teknik"
     study_program: str = "Teknik Informatika"
+    # New dynamic structure
+    faculties: List[Faculty] = Field(default_factory=list)
+    org_units: List[OrgUnit] = Field(default_factory=list)
+    custom_tags: List[str] = Field(default_factory=list)  # User-customizable activity tags
     address: str = "Jl. Contoh No. 1, Kota Contoh"
     signers: List[Signer] = Field(default_factory=lambda: [Signer()])
     theme: ThemeColors = Field(default_factory=ThemeColors)
@@ -74,8 +98,9 @@ class Document(BaseModel):
     document_number: str = ""
     content_html: str = ""
     stakeholders: List[str] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list)  # Custom tags for filtering
     settings_snapshot: dict = Field(default_factory=dict)
-    batch_id: Optional[str] = None  # Links related documents in same batch
+    batch_id: Optional[str] = None
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
     updated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
@@ -89,6 +114,7 @@ class DocumentCreate(BaseModel):
     document_number: str = ""
     content_html: str = ""
     stakeholders: List[str] = Field(default_factory=list)
+    tags: List[str] = Field(default_factory=list)
     settings_snapshot: dict = Field(default_factory=dict)
     batch_id: Optional[str] = None
 
@@ -99,6 +125,7 @@ class DocumentUpdate(BaseModel):
     content_html: Optional[str] = None
     document_number: Optional[str] = None
     stakeholders: Optional[List[str]] = None
+    tags: Optional[List[str]] = None
 
 
 class TemplateModel(BaseModel):
@@ -131,6 +158,10 @@ class StakeholderRequest(BaseModel):
     campus: str = ""
     governance_level: str = "Program Studi"
     count: int = 10
+    # Context: full institution org structure (for institution-wide events)
+    faculties: List[dict] = Field(default_factory=list)
+    org_units: List[dict] = Field(default_factory=list)
+    include_all_units: bool = False  # If True, include all faculties+units in context
 
 
 class AIDraftRequest(BaseModel):
@@ -272,14 +303,31 @@ async def ai_stakeholders(req: StakeholderRequest):
         "Tugas Anda menghasilkan daftar pemangku kepentingan (stakeholder) yang relevan "
         "untuk sebuah kegiatan akademik. Berikan jawaban dalam format JSON array string."
     )
+
+    # Build context based on include_all_units flag
+    structure_text = ""
+    if req.include_all_units:
+        if req.faculties:
+            fac_lines = []
+            for f in req.faculties:
+                fac_name = f.get("name", "")
+                progs = f.get("study_programs", [])
+                prog_names = ", ".join([p.get("name", "") for p in progs]) if progs else ""
+                fac_lines.append(f"  - {fac_name}" + (f" (Prodi: {prog_names})" if prog_names else ""))
+            structure_text += "\nFakultas yang harus diundang:\n" + "\n".join(fac_lines)
+        if req.org_units:
+            unit_lines = [f"  - {u.get('name','')} ({u.get('type','unit')})" for u in req.org_units]
+            structure_text += "\nUnit Kerja/Lembaga yang harus diundang:\n" + "\n".join(unit_lines)
+
     user_msg = (
         f"Kegiatan: {req.event_name}\n"
         f"Kampus: {req.campus}\n"
         f"Fakultas: {req.faculty}\n"
         f"Program Studi: {req.study_program}\n"
-        f"Tingkat: {req.governance_level}\n\n"
-        f"Berikan {req.count} nama jabatan/pemangku kepentingan internal dan eksternal "
-        f"yang relevan untuk diundang ke kegiatan tersebut. "
+        f"Tingkat: {req.governance_level}\n"
+        f"{structure_text}\n\n"
+        f"Berikan {req.count} nama jabatan/pemangku kepentingan yang relevan untuk diundang. "
+        f"{'Sertakan pejabat dari setiap fakultas dan unit kerja yang disebutkan di atas. ' if req.include_all_units else ''}"
         f"Format jawaban HANYA sebagai JSON array string seperti: "
         f'["Dekan Fakultas Teknik", "Ketua Program Studi Teknik Informatika", ...]. '
         f"Tidak perlu penjelasan lain."
@@ -302,20 +350,27 @@ async def ai_stakeholders(req: StakeholderRequest):
         return {"stakeholders": stakeholders}
     except Exception as e:
         logger.error(f"AI stakeholders error: {e}")
-        # Fallback list
-        fallback = [
-            f"Dekan {req.faculty}" if req.faculty else "Dekan Fakultas",
-            f"Wakil Dekan I {req.faculty}" if req.faculty else "Wakil Dekan I",
-            f"Wakil Dekan II {req.faculty}" if req.faculty else "Wakil Dekan II",
-            f"Ketua Program Studi {req.study_program}" if req.study_program else "Ketua Program Studi",
-            f"Sekretaris Program Studi {req.study_program}" if req.study_program else "Sekretaris Program Studi",
-            "Kepala Bagian Akademik",
-            "Kepala Bagian Kemahasiswaan",
-            "Koordinator Penjaminan Mutu",
-            "Perwakilan Dosen",
-            "Perwakilan Tenaga Kependidikan",
-        ]
-        return {"stakeholders": fallback[:req.count], "fallback": True, "error": str(e)}
+        # Fallback list - smarter based on include_all_units
+        fallback = []
+        if req.include_all_units and (req.faculties or req.org_units):
+            for f in req.faculties:
+                fallback.append(f"Dekan {f.get('name','')}")
+            for u in req.org_units:
+                fallback.append(f"Ketua {u.get('name','')}")
+        else:
+            fallback = [
+                f"Dekan {req.faculty}" if req.faculty else "Dekan Fakultas",
+                f"Wakil Dekan I {req.faculty}" if req.faculty else "Wakil Dekan I",
+                f"Wakil Dekan II {req.faculty}" if req.faculty else "Wakil Dekan II",
+                f"Ketua Program Studi {req.study_program}" if req.study_program else "Ketua Program Studi",
+                f"Sekretaris Program Studi {req.study_program}" if req.study_program else "Sekretaris Program Studi",
+                "Kepala Bagian Akademik",
+                "Kepala Bagian Kemahasiswaan",
+                "Koordinator Penjaminan Mutu",
+                "Perwakilan Dosen",
+                "Perwakilan Tenaga Kependidikan",
+            ]
+        return {"stakeholders": fallback[:max(req.count, len(fallback))], "fallback": True, "error": str(e)}
 
 
 @api_router.post("/ai/draft")
@@ -514,12 +569,18 @@ def generate_fallback_template(req: AIDraftRequest, type_label: str) -> str:
 # ============================
 
 @api_router.get("/documents")
-async def list_documents(document_type: Optional[str] = None, batch_id: Optional[str] = None):
+async def list_documents(
+    document_type: Optional[str] = None,
+    batch_id: Optional[str] = None,
+    tag: Optional[str] = None,
+):
     query = {}
     if document_type:
         query["document_type"] = document_type
     if batch_id:
         query["batch_id"] = batch_id
+    if tag:
+        query["tags"] = tag
     docs = await db.documents.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
     return docs
 

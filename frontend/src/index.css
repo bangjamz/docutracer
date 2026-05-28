@@ -120,6 +120,7 @@ code {
     margin: 0.5em 0;
     width: 100%;
     table-layout: fixed;
+    overflow: hidden;
 }
 
 .ProseMirror table td,
@@ -127,7 +128,9 @@ code {
     border: 1px solid #e2e8f0;
     padding: 6px 10px;
     vertical-align: top;
-    min-width: 60px;
+    min-width: 40px;
+    position: relative;
+    box-sizing: border-box;
 }
 
 .ProseMirror table th {
@@ -138,6 +141,44 @@ code {
 .ProseMirror table td[style*="border:none"],
 .ProseMirror table[style*="border:none"] td {
     border: none !important;
+}
+
+/* TipTap column resize handle */
+.ProseMirror .column-resize-handle {
+    position: absolute;
+    right: -2px;
+    top: 0;
+    bottom: -2px;
+    width: 4px;
+    background-color: var(--color-primary, #1e40af);
+    opacity: 0;
+    cursor: col-resize;
+    pointer-events: none;
+}
+
+.ProseMirror table:hover .column-resize-handle {
+    opacity: 0.3;
+}
+
+.ProseMirror .column-resize-handle:hover,
+.ProseMirror .resize-cursor .column-resize-handle {
+    opacity: 1 !important;
+    pointer-events: auto;
+}
+
+.ProseMirror .resize-cursor {
+    cursor: col-resize;
+    cursor: ew-resize;
+}
+
+/* Selected cells highlighting */
+.ProseMirror .selectedCell:after {
+    background: rgba(30, 64, 175, 0.1);
+    content: "";
+    left: 0; right: 0; top: 0; bottom: 0;
+    pointer-events: none;
+    position: absolute;
+    z-index: 2;
 }
 
 .ProseMirror img {

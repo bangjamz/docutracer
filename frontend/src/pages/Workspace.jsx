@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useSettings } from "../lib/SettingsContext";
 import {
   calculateDates,
@@ -9,26 +9,45 @@ import {
   listTemplates,
   createTemplate,
 } from "../lib/apiClient";
-import { Calendar as CalendarIcon, Sparkles, Plus, Save, Wand2, Layers, Loader2 } from "lucide-react";
-import { Calendar } from "../components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "../components/ui/tabs";
+import { Sparkles, Plus, Save, Wand2, Layers, Loader2, Users } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { Textarea } from "../components/ui/textarea";
 import { Badge } from "../components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "../components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription,
+} from "../components/ui/dialog";
 import { toast } from "sonner";
 import { format, parseISO } from "date-fns";
 import RichEditor from "../components/RichEditor";
 import ExportToolbar from "../components/ExportToolbar";
+import DateInput from "../components/DateInput";
+import TagInput from "../components/TagInput";
 import { Switch } from "../components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/ui/select";
 
 const DOC_TYPES = [
   { key: "undangan", label: "Surat Undangan" },
   { key: "berita_acara", label: "Berita Acara" },
   { key: "daftar_hadir", label: "Daftar Hadir" },
 ];
+
+const TYPE_TAG = {
+  undangan: "Undangan",
+  berita_acara: "Berita Acara",
+  daftar_hadir: "Daftar Hadir",
+};
 
 export default function Workspace() {
   const { settings } = useSettings();
@@ -40,15 +59,27 @@ export default function Workspace() {
   const [activeTab, setActiveTab] = useState("undangan");
   const [contents, setContents] = useState({ undangan: "", berita_acara: "", daftar_hadir: "" });
   const [numbers, setNumbers] = useState({ undangan: "", berita_acara: "", daftar_hadir: "" });
+  const [tags, setTags] = useState([]);
   const [loadingDraft, setLoadingDraft] = useState(false);
   const [loadingStake, setLoadingStake] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
   const [batchLoading, setBatchLoading] = useState(false);
   const [includeLetterhead, setIncludeLetterhead] = useState(true);
+  const [includeAllUnits, setIncludeAllUnits] = useState(false);
+  const [scopeFaculty, setScopeFaculty] = useState("");
+  const [scopeProdi, setScopeProdi] = useState("");
   const [templateDialog, setTemplateDialog] = useState(false);
   const [templates, setTemplates] = useState([]);
   const [tplName, setTplName] = useState("");
   const [tplCategory, setTplCategory] = useState("general");
+
+  // Set defaults from settings
+  useEffect(() => {
+    if (settings && !scopeFaculty) {
+      setScopeFaculty(settings.faculty_name || "");
+      setScopeProdi(settings.study_program || "");
+    }
+  }, [settings, scopeFaculty]);
 
   // Calculate dates when finalDate changes
   useEffect(() => {
@@ -86,6 +117,12 @@ export default function Workspace() {
     setStakeholders((prev) => prev.filter((_, idx) => idx !== i));
   };
 
+  // Build list of prodi options based on selected faculty
+  const prodiOptions = useMemo(() => {
+    const fac = (settings?.faculties || []).find((f) => f.name === scopeFaculty);
+    return fac?.study_programs || [];
+  }, [settings, scopeFaculty]);
+
   const handleAIStakeholders = async () => {
     if (!eventName) {
       toast.error("Isi nama kegiatan terlebih dahulu");
@@ -95,11 +132,14 @@ export default function Workspace() {
     try {
       const res = await generateStakeholders({
         event_name: eventName,
-        faculty: settings?.faculty_name || "",
-        study_program: settings?.study_program || "",
+        faculty: scopeFaculty || settings?.faculty_name || "",
+        study_program: scopeProdi || settings?.study_program || "",
         campus: settings?.campus_name || "",
         governance_level: settings?.governance_level || "Program Studi",
-        count: 10,
+        count: includeAllUnits ? 20 : 10,
+        faculties: settings?.faculties || [],
+        org_units: settings?.org_units || [],
+        include_all_units: includeAllUnits,
       });
       setStakeholders(res.stakeholders || []);
       toast.success(
@@ -119,17 +159,22 @@ export default function Workspace() {
     }
     setLoadingDraft(true);
     try {
+      // Build settings snapshot with selected scope
+      const scopedSettings = {
+        ...(settings || {}),
+        faculty_name: scopeFaculty || settings?.faculty_name || "",
+        study_program: scopeProdi || settings?.study_program || "",
+      };
       const res = await generateDraft({
         event_name: eventName,
         document_type: type,
         final_date: dates.final_date,
         calculated_date: calculatedDateFor(type),
         stakeholders,
-        settings: settings || {},
+        settings: scopedSettings,
       });
       setContents((prev) => ({ ...prev, [type]: res.content_html }));
 
-      // Generate number
       try {
         const num = await getNextNumber(type);
         setNumbers((prev) => ({ ...prev, [type]: num.number }));
@@ -167,6 +212,7 @@ export default function Workspace() {
             document_number: numbers[t.key] || "",
             content_html: content,
             stakeholders,
+            tags: [...tags, TYPE_TAG[t.key]],
             settings_snapshot: settings || {},
             batch_id: batchId,
           });
@@ -197,6 +243,7 @@ export default function Workspace() {
         document_number: numbers[activeTab] || "",
         content_html: html,
         stakeholders,
+        tags: [...tags, TYPE_TAG[activeTab]],
         settings_snapshot: settings || {},
       });
       toast.success("Dokumen disimpan ke riwayat");
@@ -248,14 +295,14 @@ export default function Workspace() {
     return `${base}_${activeTab}`;
   }, [eventName, activeTab]);
 
+  const tagSuggestions = settings?.custom_tags || [];
+
   return (
     <div className="flex flex-1 h-full overflow-hidden" data-testid="workspace-page">
       {/* Left form panel */}
       <div className="w-full md:w-[420px] lg:w-[440px] border-r border-slate-200 bg-white overflow-y-auto flex-shrink-0">
         <div className="p-6 border-b border-slate-100">
-          <h1 className="font-serif text-xl font-bold text-slate-900 tracking-tight">
-            Workspace
-          </h1>
+          <h1 className="font-serif text-xl font-bold text-slate-900 tracking-tight">Workspace</h1>
           <p className="text-xs text-slate-500 mt-1">
             Buat dokumen backdate dengan kalkulasi tanggal otomatis
           </p>
@@ -276,24 +323,47 @@ export default function Workspace() {
             />
           </div>
 
-          {/* Final date */}
+          {/* Final date with manual + calendar */}
           <div className="space-y-1.5">
-            <Label className="text-xs font-medium text-slate-700">Tanggal Final Kegiatan</Label>
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  data-testid="final-date-btn"
-                  className="w-full inline-flex items-center justify-start gap-2 border border-slate-200 rounded-md px-3 py-2 text-sm bg-white hover:bg-slate-50 transition-colors"
-                >
-                  <CalendarIcon size={15} strokeWidth={1.6} className="text-slate-500" />
-                  {finalDate ? format(finalDate, "dd MMMM yyyy") : <span className="text-slate-400">Pilih tanggal</span>}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="p-0 w-auto" align="start">
-                <Calendar mode="single" selected={finalDate} onSelect={setFinalDate} initialFocus />
-              </PopoverContent>
-            </Popover>
+            <Label className="text-xs font-medium text-slate-700">
+              Tanggal Final Kegiatan{" "}
+              <span className="text-slate-400 font-normal">(ketik atau pilih)</span>
+            </Label>
+            <DateInput value={finalDate} onChange={setFinalDate} testId="final-date" />
           </div>
+
+          {/* Scope selector: Faculty/Prodi */}
+          {(settings?.faculties?.length || 0) > 0 && (
+            <div className="space-y-2 border border-slate-200 rounded-md p-3 bg-slate-50/40">
+              <Label className="text-xs font-medium text-slate-700">Konteks Institusi</Label>
+              <Select value={scopeFaculty} onValueChange={(v) => { setScopeFaculty(v); setScopeProdi(""); }}>
+                <SelectTrigger data-testid="scope-faculty-select" className="bg-white">
+                  <SelectValue placeholder="Pilih Fakultas/Unit" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(settings?.faculties || []).map((f) => (
+                    <SelectItem key={f.id} value={f.name}>
+                      {f.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {prodiOptions.length > 0 && (
+                <Select value={scopeProdi} onValueChange={setScopeProdi}>
+                  <SelectTrigger data-testid="scope-prodi-select" className="bg-white">
+                    <SelectValue placeholder="Pilih Program Studi" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {prodiOptions.map((p) => (
+                      <SelectItem key={p.id} value={p.name}>
+                        {p.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+          )}
 
           {/* Date timeline */}
           {dates && (
@@ -341,6 +411,27 @@ export default function Workspace() {
                 AI Generate
               </button>
             </div>
+
+            {/* Include all units toggle */}
+            {((settings?.faculties?.length || 0) > 0 || (settings?.org_units?.length || 0) > 0) && (
+              <div className="flex items-center justify-between bg-amber-50 border border-amber-100 rounded-md px-3 py-2">
+                <div className="flex items-start gap-2">
+                  <Users size={14} className="text-amber-700 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-medium text-amber-900">Sertakan Semua Unit</div>
+                    <div className="text-[10px] text-amber-700">
+                      Undang semua fakultas & unit kerja (untuk rapat institusi)
+                    </div>
+                  </div>
+                </div>
+                <Switch
+                  checked={includeAllUnits}
+                  onCheckedChange={setIncludeAllUnits}
+                  data-testid="include-all-units-toggle"
+                />
+              </div>
+            )}
+
             <div className="flex gap-1.5">
               <Input
                 data-testid="stakeholder-input"
@@ -373,6 +464,21 @@ export default function Workspace() {
                 <span className="text-xs text-slate-400 italic">Belum ada stakeholder</span>
               )}
             </div>
+          </div>
+
+          {/* Tags */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-medium text-slate-700">
+              Tag Dokumen{" "}
+              <span className="text-slate-400 font-normal">(memudahkan pencarian)</span>
+            </Label>
+            <TagInput
+              value={tags}
+              onChange={setTags}
+              suggestions={tagSuggestions}
+              placeholder="Misal: AMI, Monev, Semester Ganjil..."
+              testId="document-tags"
+            />
           </div>
 
           {/* Action buttons */}
@@ -413,7 +519,6 @@ export default function Workspace() {
       {/* Right document canvas */}
       <div className="flex-1 overflow-y-auto bg-slate-50/40">
         <div className="px-6 md:px-10 py-6">
-          {/* Header */}
           <div className="flex items-start justify-between gap-4 mb-6 flex-wrap">
             <div>
               <Tabs value={activeTab} onValueChange={setActiveTab}>
@@ -437,7 +542,7 @@ export default function Workspace() {
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 onClick={() => setTemplateDialog(true)}
                 data-testid="open-templates-btn"
@@ -462,7 +567,6 @@ export default function Workspace() {
             </div>
           </div>
 
-          {/* Document Canvas with Editor */}
           <div className="max-w-[210mm] mx-auto">
             {contents[activeTab] ? (
               <div className="document-canvas">
@@ -485,10 +589,12 @@ export default function Workspace() {
         <DialogContent data-testid="batch-dialog">
           <DialogHeader>
             <DialogTitle className="font-serif">Batch Generate Documents</DialogTitle>
-            <DialogDescription>Membuat 3 dokumen sekaligus dengan tanggal yang dikalkulasi otomatis.</DialogDescription>
+            <DialogDescription>
+              Membuat 3 dokumen sekaligus dengan tanggal yang dikalkulasi otomatis.
+            </DialogDescription>
           </DialogHeader>
           <p className="text-sm text-slate-600">
-            Membuat 3 dokumen sekaligus (Surat Undangan, Berita Acara, Daftar Hadir) dengan tanggal yang sudah dikalkulasi otomatis dan menyimpannya ke riwayat.
+            Generate Surat Undangan, Berita Acara, dan Daftar Hadir sekaligus, lalu simpan ke riwayat.
           </p>
           {dates && (
             <ul className="text-sm text-slate-700 space-y-1 bg-slate-50 p-3 rounded-md">
@@ -521,12 +627,18 @@ export default function Workspace() {
       <Dialog open={templateDialog} onOpenChange={setTemplateDialog}>
         <DialogContent className="max-w-2xl" data-testid="template-dialog">
           <DialogHeader>
-            <DialogTitle className="font-serif">Template Library — {labelFor(activeTab)}</DialogTitle>
-            <DialogDescription>Simpan dokumen ini sebagai template, atau muat template yang sudah tersimpan.</DialogDescription>
+            <DialogTitle className="font-serif">
+              Template Library — {labelFor(activeTab)}
+            </DialogTitle>
+            <DialogDescription>
+              Simpan dokumen ini sebagai template, atau muat template yang sudah tersimpan.
+            </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="border border-slate-200 rounded-md p-3 bg-slate-50/50">
-              <p className="text-xs font-medium text-slate-700 mb-2">Simpan dokumen saat ini sebagai template:</p>
+              <p className="text-xs font-medium text-slate-700 mb-2">
+                Simpan dokumen saat ini sebagai template:
+              </p>
               <div className="flex gap-2">
                 <Input
                   placeholder="Nama template..."
