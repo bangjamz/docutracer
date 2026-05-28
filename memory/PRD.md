@@ -1,54 +1,71 @@
-# Dokutrace Maker - PRD
+# Dokutrace Maker — PRD
 
 ## Original Problem Statement
-Build "Dokutrace Maker" - a dynamic SaaS web application for generating and managing backdated documents for Indonesian academic institutions (Campus/Faculty/Study Program), with inline editing.
+Bangun "Dokutrace Maker", aplikasi web SaaS untuk men-generate dan mengelola backdated documents (dokumen pendahulu) untuk institusi pendidikan tinggi Indonesia. Aplikasi fully customizable untuk tingkatan tata kelola (Kampus/Fakultas/Program Studi) dengan inline editing.
 
-## User Choices
-- AI: Google Gemini 3.5 Flash (mapped to `gemini-2.5-flash` via emergentintegrations)
-- Design: Academic Professional (Deep Blue #1e40af + Gold accent #f59e0b) with customizable colors
-- Extra: Logo upload, Letterhead (kop surat) upload
-- AI key: User-provided Gemini API key (stored in backend/.env)
+## User Personas
+- **Staf Akademik / Sekretariat Prodi**: Membuat dokumen backdate (BA, Daftar Hadir, Undangan) untuk kegiatan AMI, Monev, rapat kerja, dll.
+- **Admin Fakultas**: Mengelola template dokumen rutin & riwayat untuk audit.
+- **Pimpinan Prodi**: Konfigurasi institusi, branding, penandatangan.
 
-## Tech Stack
-- Backend: FastAPI + MongoDB (motor) + emergentintegrations (Gemini)
-- Frontend: React 19 + Tailwind + shadcn/ui + TipTap (rich text editor) + react-router-dom
-- Export: html2pdf.js (PDF), Blob/XML MS Word, turndown (Markdown)
+## Core Requirements (Static)
+1. Generate 3 jenis dokumen: **Surat Undangan, Berita Acara, Daftar Hadir**
+2. **Kalkulasi tanggal mundur skip weekend**: BA & Daftar Hadir = H-3 hari kerja dari tanggal final; Undangan = H-7 hari kerja dari BA
+3. Fully customizable institution settings (kampus, fakultas, prodi, signers)
+4. Inline rich-text editing (TipTap) dengan tabel, alignment, headings
+5. Export Multi-format: PDF, Word (.doc), Markdown
+6. AI Stakeholder generator via **Gemini 2.5 Flash** (user API key)
+7. Color theme customization (primary/secondary/accent + preset palettes)
+8. Logo upload (tampil di sidebar) + Kop Surat upload (disematkan saat export)
+9. Footer: "Dokutrace Maker | copyright: bangjamz, 2026"
 
-## Implemented Features (Phase 1 - May 2026)
-- [x] Settings management (institution, signers, theme colors, language, document number format)
-- [x] Logo upload (sidebar) + Letterhead upload (embedded in PDF/Word export)
-- [x] Date calculation engine (skip weekends; H-3 BA & DH, H-7 Undangan from BA)
-- [x] AI stakeholder generator (Gemini) with fallback list
-- [x] AI draft generator for all 3 document types with HTML output
-- [x] Rich Text Editor (TipTap) with full toolbar: bold/italic/underline, H1-H3, lists, alignment, table, image, undo/redo
-- [x] Document Type Tabs (Undangan / Berita Acara / Daftar Hadir)
-- [x] Multi-format Export: PDF, Word (.doc), Markdown
-- [x] Document History (search, filter, edit, delete, duplicate)
-- [x] Template Library (save & reuse, categorized)
-- [x] Batch Generate (create all 3 documents at once)
-- [x] Auto-numbering (configurable format with seq/type/month_roman/year)
-- [x] Quick duplicate
-- [x] Customizable theme colors with 5 presets + color pickers
-- [x] Multi-language setting (id/en)
-- [x] Footer: "Dokutrace Maker | copyright: bangjamz, 2026"
+## Architecture
+- **Backend**: FastAPI + MongoDB (motor async). All routes prefixed `/api`.
+- **AI**: Gemini 2.5 Flash via `emergentintegrations` library
+- **Frontend**: React + react-router-dom v7 + Tailwind + shadcn/ui
+- **Editor**: TipTap with StarterKit, Table, Image, TextAlign, Underline, Color extensions
+- **Export**: html2pdf.js (PDF), MS Word XML blob (.doc), turndown (.md)
+- **Routes**: `/` Workspace, `/history`, `/templates`, `/settings`
 
-## Routes
-- `/` - Workspace (form + editor)
-- `/history` - Document history
-- `/templates` - Template library
-- `/settings` - Institution & theme settings
+## What's Implemented (2026-02-28)
+### Backend Endpoints
+- `GET/PUT /api/settings` — institution config + theme
+- `POST /api/settings/upload` — logo/letterhead base64
+- `POST /api/calculate-dates` — backdate calculation (weekend-skip)
+- `POST /api/ai/stakeholders` — Gemini-powered stakeholder list (with fallback)
+- `POST /api/ai/draft` — Gemini-powered Indonesian document HTML draft (with fallback boilerplate)
+- `GET/POST/PUT/DELETE /api/documents` — full document CRUD
+- `POST /api/documents/{id}/duplicate` — quick duplicate
+- `GET /api/documents/next-number/{type}` — auto-numbering (format: 001/UN/TYPE/V/2025)
+- `GET/POST/DELETE /api/templates` — template library
 
-## Backend API
-- GET/PUT `/api/settings`, POST `/api/settings/upload`
-- POST `/api/calculate-dates`
-- POST `/api/ai/stakeholders`, POST `/api/ai/draft`
-- CRUD `/api/documents` + `/api/documents/{id}/duplicate`, `/api/documents/next-number/{type}`
-- CRUD `/api/templates`
+### Frontend Pages
+- **Workspace**: split-pane (form left / canvas right), date timeline preview, AI stakeholder chip generator, TipTap editor with full toolbar (bold/italic/underline/H1-3/lists/alignment/tables/image/undo-redo), batch generate 3 docs, save-as-template, letterhead toggle, multi-format export buttons
+- **Settings**: institution data, signers list (add/remove), branding upload, 5 preset color palettes + custom color pickers
+- **History**: table with filter + search, edit/duplicate/delete actions, full-screen edit dialog
+- **Templates**: card grid with category badges, filter/search/preview/delete
 
-## P1/P2 Backlog (Future)
-- Digital signature image attachment per signer
-- English document templates
-- Multi-user authentication
-- Document version history (track edits)
-- Print preview with letterhead overlay
-- Bulk export (ZIP)
+### Quality
+- 100% backend test pass (18/18 pytest)
+- 100% frontend critical flows verified
+- Footer present on all pages
+- All interactive elements have `data-testid`
+
+## Prioritized Backlog
+### P1 — High Value
+- Digital signature image with placement on document
+- Multi-language UI (i18n) labels (currently UI labels are Indonesian only)
+- Atomic counter for document number to prevent race condition duplicates
+- PDF preview before download
+
+### P2 — Nice to Have
+- User authentication (multi-user / per-user settings)
+- Shared template marketplace between institutions
+- Document approval workflow (draft → review → finalized)
+- Email signed PDF to stakeholders directly
+- CSV bulk import for stakeholders
+- Document tagging system
+
+## Known Minor Warnings (Non-blocking)
+- TipTap "Duplicate extension names found" warning (StarterKit includes link/underline)
+- Radix Dialog a11y warning re: missing DialogDescription
